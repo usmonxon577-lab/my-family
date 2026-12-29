@@ -19,12 +19,17 @@ let cachedSecret: string | null = null;
 
 function getSessionSecret(): string {
   const envSecret = process.env.MF_SESSION_SECRET?.trim();
-  if (envSecret && envSecret.length >= 16) {
+  if (envSecret && envSecret.length >= 32) {
     return envSecret;
   }
 
+  // Vercel: alohida kalit berilmasa, maxfiy baza tokenidan hosil qilinadi
   if (process.env.VERCEL) {
-    throw new Error("Vercel’da MF_SESSION_SECRET sozlanmagan.");
+    const token = process.env.TURSO_AUTH_TOKEN?.trim();
+    if (!token) {
+      throw new Error("Vercel’da TURSO_AUTH_TOKEN sozlanmagan.");
+    }
+    return createHmac("sha256", token).update("mf-session-secret").digest("hex");
   }
 
   if (cachedSecret) {

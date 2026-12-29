@@ -9,7 +9,7 @@
 |---|---|
 | TURSO_DATABASE_URL | Turso bazasi manzili (libsql://...) |
 | TURSO_AUTH_TOKEN | Turso tokeni |
-| MF_SESSION_SECRET | kamida 32 ta tasodifiy belgi |
+| MF_SESSION_SECRET | ixtiyoriy, kamida 32 ta tasodifiy belgi |
 | MF_PASSCODE_BAXODIRXON | kamida 6 belgi |
 | MF_PASSCODE_KAMOLAXON | kamida 6 belgi |
 | MF_PASSCODE_SAIDAXON | kamida 6 belgi |
