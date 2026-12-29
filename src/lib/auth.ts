@@ -23,6 +23,10 @@ function getSessionSecret(): string {
     return envSecret;
   }
 
+  if (process.env.VERCEL) {
+    throw new Error("Vercel’da MF_SESSION_SECRET sozlanmagan.");
+  }
+
   if (cachedSecret) {
     return cachedSecret;
   }

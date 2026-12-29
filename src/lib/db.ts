@@ -2,6 +2,9 @@ import { randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { createHash, timingSafeEqual } from "node:crypto";
+import Libsql from "libsql";
+import { isOnline } from "@/lib/cloud";
 import {
   createSignedSessionCookieValue,
   hashSessionToken,
@@ -112,18 +115,32 @@ export function resetDbConnectionForTests(): void {
   dbInitialized = false;
 }
 
-export function getDb(): DatabaseSync {
-  if (dbInstance && dbInitialized) {
-    return dbInstance;
+/** Turso sozlangan bo‘lsa bulut bazasi (API bir xil), aks holda kompyuterdagi fayl. */
+function openDatabase(): DatabaseSync {
+  const url = process.env.TURSO_DATABASE_URL?.trim();
+  if (url) {
+    const authToken = process.env.TURSO_AUTH_TOKEN?.trim();
+    return new Libsql(url, { authToken } as object) as unknown as DatabaseSync;
+  }
+  if (process.env.VERCEL) {
+    throw new Error("Vercel’da TURSO_DATABASE_URL sozlanmagan.");
   }
 
   const dbPath = getDbFilePath();
   if (dbPath !== ":memory:") {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
-
   const db = new DatabaseSync(dbPath);
   db.exec("PRAGMA journal_mode = WAL;");
+  return db;
+}
+
+export function getDb(): DatabaseSync {
+  if (dbInstance && dbInitialized) {
+    return dbInstance;
+  }
+
+  const db = openDatabase();
   db.exec("PRAGMA foreign_keys = ON;");
 
   db.exec(`
@@ -188,6 +205,21 @@ export function getDb(): DatabaseSync {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS greetings (
+      id TEXT PRIMARY KEY,
+      from_id TEXT NOT NULL REFERENCES family_members(id) ON DELETE CASCADE,
+      to_id TEXT NOT NULL REFERENCES family_members(id) ON DELETE CASCADE,
+      message TEXT NOT NULL,
+      image_url TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL,
+      UNIQUE (from_id, to_id)
+    );
+    CREATE TABLE IF NOT EXISTS quiz_votes (
+      voter_id TEXT PRIMARY KEY REFERENCES family_members(id) ON DELETE CASCADE,
+      answers TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS memories (
       id TEXT PRIMARY KEY,
       uploader_id TEXT NOT NULL REFERENCES family_members(id) ON DELETE CASCADE,
@@ -225,7 +257,7 @@ function seedInitialData(db: DatabaseSync): void {
 
   if (!settingsRow) {
     db.prepare(
-      `INSERT INTO circle_settings (id, family_name, celebration_title, invite_code)
+      `INSERT OR IGNORE INTO circle_settings (id, family_name, celebration_title, invite_code)
        VALUES (1, ?, ?, ?)`
     ).run(
       "MY FAMILY",
@@ -241,7 +273,7 @@ function seedInitialData(db: DatabaseSync): void {
   if (countRow.count === 0) {
     const now = new Date().toISOString();
     const insert = db.prepare(`
-      INSERT INTO family_members (
+      INSERT OR IGNORE INTO family_members (
         id, sort_order, name, kinship, role, avatar_url, avatar_color,
         bio, favorite_note, passcode_hash, failed_attempts, locked_until,
         created_at, updated_at
@@ -343,9 +375,43 @@ export function getFamilyMemberById(
   return row ? mapPublicMember(row) : null;
 }
 
-/** Kod so‘ralmaydi: sayt faqat shu kompyuterda ishlaydi, ismni tanlash kifoya. */
+const MIN_CODE_LENGTH = 6;
+
+/** Kodlar faqat muhit o‘zgaruvchilarida (MF_PASSCODE_<ID>); 5 xatodan keyin 5 daqiqa blok. */
+function checkLoginCode(
+  memberId: string,
+  code: string,
+  now: Date
+): { ok: false; status: number; error: string } | null {
+  const expected = process.env[`MF_PASSCODE_${memberId.toUpperCase()}`]?.trim() ?? "";
+  if (expected.length < MIN_CODE_LENGTH) {
+    return { ok: false, status: 503, error: "Bu a’zo uchun kirish kodi sozlanmagan." };
+  }
+
+  const db = getDb();
+  const row = db
+    .prepare("SELECT failed_attempts, locked_until FROM family_members WHERE id = ?")
+    .get(memberId) as { failed_attempts: number; locked_until: string | null };
+  if (row.locked_until && Date.parse(row.locked_until) > now.getTime()) {
+    return { ok: false, status: 429, error: "Juda ko‘p xato. 5 daqiqadan so‘ng urinib ko‘ring." };
+  }
+
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  const valid = timingSafeEqual(digest(code.trim()), digest(expected));
+  const attempts = valid ? 0 : row.failed_attempts + 1;
+  db.prepare("UPDATE family_members SET failed_attempts = ?, locked_until = ? WHERE id = ?").run(
+    attempts >= 5 ? 0 : attempts,
+    attempts >= 5 ? new Date(now.getTime() + 5 * 60 * 1000).toISOString() : null,
+    memberId
+  );
+
+  return valid ? null : { ok: false, status: 401, error: "Maxfiy kod noto‘g‘ri." };
+}
+
+/** Shu kompyuterda ismni tanlash kifoya; internetda maxfiy kod ham shart. */
 export function signInFamilyMember(input: {
   memberId: string;
+  code?: string;
   now?: Date;
 }):
   | { ok: true; member: FamilyMemberPublic; cookieValue: string }
@@ -356,6 +422,11 @@ export function signInFamilyMember(input: {
 
   if (!member) {
     return { ok: false, status: 404, error: "Tanlangan oila a’zosi topilmadi." };
+  }
+
+  if (isOnline()) {
+    const denied = checkLoginCode(member.id, input.code ?? "", now);
+    if (denied) return denied;
   }
 
   const sessionId = randomUUID();

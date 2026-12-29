@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { get, put } from "@vercel/blob";
 
 export const UPLOAD_BUCKETS = [
   "avatars",
@@ -20,7 +21,11 @@ const ALLOWED_MIME_TO_EXT: Record<string, string> = {
   "image/gif": ".gif",
 };
 
-const MAX_UPLOAD_BYTES = 6 * 1024 * 1024; // 6 MB
+// Vercel funksiyasi 4.5 MB dan katta so‘rovni qabul qilmaydi
+const MAX_UPLOAD_MB = process.env.VERCEL ? 4 : 6;
+const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+
+const useBlob = () => Boolean(process.env.VERCEL || process.env.BLOB_READ_WRITE_TOKEN);
 
 export function getStorageRootDir(): string {
   return path.join(process.cwd(), "storage", "uploads");
@@ -57,15 +62,21 @@ export async function saveUploadedImage(input: {
   }
 
   if (input.file.size > MAX_UPLOAD_BYTES) {
-    throw new Error("Rasm hajmi 6 MB dan oshmasligi kerak.");
+    throw new Error(`Rasm hajmi ${MAX_UPLOAD_MB} MB dan oshmasligi kerak.`);
   }
 
   const buffer = Buffer.from(await input.file.arrayBuffer());
   const filename = `${Date.now()}-${randomUUID().slice(0, 12)}${ext}`;
-  const bucketDir = path.join(getStorageRootDir(), input.bucket);
-
-  await fs.mkdir(bucketDir, { recursive: true });
-  await fs.writeFile(path.join(bucketDir, filename), buffer);
+  if (useBlob()) {
+    await put(`uploads/${input.bucket}/${filename}`, buffer, {
+      access: "private",
+      contentType: mimeType,
+    });
+  } else {
+    const bucketDir = path.join(getStorageRootDir(), input.bucket);
+    await fs.mkdir(bucketDir, { recursive: true });
+    await fs.writeFile(path.join(bucketDir, filename), buffer);
+  }
 
   return {
     url: `/api/files/${input.bucket}/${filename}`,
@@ -91,7 +102,14 @@ export async function readStoredImage(
 
   const targetPath = path.join(getStorageRootDir(), bucket, filename);
   try {
-    const buffer = await fs.readFile(targetPath);
+    let buffer: Buffer;
+    if (useBlob()) {
+      const blob = await get(`uploads/${bucket}/${filename}`, { access: "private" });
+      if (!blob?.stream) return null;
+      buffer = Buffer.from(await new Response(blob.stream).arrayBuffer());
+    } else {
+      buffer = await fs.readFile(targetPath);
+    }
     const ext = path.extname(filename).toLowerCase();
     const contentType =
       ext === ".png"

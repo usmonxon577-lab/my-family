@@ -1,3 +1,4 @@
+import { isOnline } from "@/lib/cloud";
 import { NextResponse, connection, type NextRequest } from "next/server";
 import { addMemory, deleteMemory, listMemories } from "@/lib/db";
 import {
@@ -7,6 +8,9 @@ import {
 
 export async function GET() {
   await connection();
+  if (isOnline() && !(await getAuthenticatedMemberFromRequest())) {
+    return NextResponse.json({ error: "Avval tizimga kiring." }, { status: 401 });
+  }
   return NextResponse.json(
     { memories: listMemories() },
     { headers: { "Cache-Control": "no-store" } }

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Maximize, X } from "lucide-react";
 import { NewYearCountdown } from "@/components/christmas/NewYearCountdown";
 import { Fireworks } from "@/components/festive/Fireworks";
+import { LoginNeeded } from "@/components/festive/shared";
 import { useFamilyPlatform } from "@/components/providers/FamilyPlatformProvider";
 import { Button } from "@/components/ui/Button";
 
@@ -16,10 +17,10 @@ export function PartyScreen() {
   const [opening, setOpening] = useState<string | null>(null);
   const unlocked = snapshot.timeGate.isRevealUnlocked;
   const entries = snapshot.revealEntries;
-  const entry = entries[index]!;
-  const isOpen = openedHere.includes(entry.member.id);
+  const entry = entries[index];
+  const isOpen = entry ? openedHere.includes(entry.member.id) : false;
   const name = (id: string) => snapshot.members.find((m) => m.id === id)?.name ?? "";
-  const greetings = snapshot.festive.greetings.filter((g) => g.toId === entry.member.id);
+  const greetings = snapshot.festive.greetings.filter((g) => g.toId === entry?.member.id);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -30,8 +31,10 @@ export function PartyScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, [entries.length]);
 
+  if (!entry) return <LoginNeeded />;
+
   function open() {
-    const id = entry.member.id;
+    const id = entry!.member.id;
     setOpening(id);
     setTimeout(() => {
       setOpenedHere((prev) => [...prev, id]);

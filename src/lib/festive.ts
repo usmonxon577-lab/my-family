@@ -10,26 +10,7 @@ import type {
   SantaGift,
 } from "@/types/family";
 
-function db() {
-  const connection = getDb();
-  connection.exec(`
-    CREATE TABLE IF NOT EXISTS greetings (
-      id TEXT PRIMARY KEY,
-      from_id TEXT NOT NULL REFERENCES family_members(id) ON DELETE CASCADE,
-      to_id TEXT NOT NULL REFERENCES family_members(id) ON DELETE CASCADE,
-      message TEXT NOT NULL,
-      image_url TEXT NOT NULL DEFAULT '',
-      updated_at TEXT NOT NULL,
-      UNIQUE (from_id, to_id)
-    );
-    CREATE TABLE IF NOT EXISTS quiz_votes (
-      voter_id TEXT PRIMARY KEY REFERENCES family_members(id) ON DELETE CASCADE,
-      answers TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-  `);
-  return connection;
-}
+const db = getDb;
 
 /** Bitta aylana (Sattolo): hech kim o'ziga o'zi tushmaydi. */
 function ensureSantaPairs(): void {
@@ -47,9 +28,16 @@ function ensureSantaPairs(): void {
     [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
   }
 
+  connection.exec("BEGIN IMMEDIATE");
+  const again = connection.prepare("SELECT COUNT(*) AS count FROM santa_pairs").get() as { count: number };
+  if (again.count === members.length) {
+    connection.exec("COMMIT");
+    return;
+  }
   connection.exec("DELETE FROM santa_pairs");
   const insert = connection.prepare("INSERT INTO santa_pairs (giver_id, recipient_id) VALUES (?, ?)");
   ids.forEach((giver, index) => insert.run(giver, shuffled[index]!));
+  connection.exec("COMMIT");
 }
 
 export function getSantaRecipientId(giverId: string): string | null {

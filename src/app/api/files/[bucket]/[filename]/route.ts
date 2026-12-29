@@ -1,3 +1,4 @@
+import { isOnline } from "@/lib/cloud";
 import { NextResponse, connection, type NextRequest } from "next/server";
 import { getOwnWishlist } from "@/lib/db";
 import { canViewPrivateImage, getSantaRecipientId } from "@/lib/festive";
@@ -13,6 +14,10 @@ export async function GET(
   const { bucket, filename } = await context.params;
   const now = new Date();
   const revealUnlocked = isRevealUnlockedAt(now);
+
+  if (isOnline() && !(await getAuthenticatedMemberFromRequest())) {
+    return NextResponse.json({ error: "Avval tizimga kiring." }, { status: 403 });
+  }
 
   // Strict privacy guard at file-serving level before Dec 31, 2026:
   // Even Usmonxon admin cannot fetch another member's wishlist image before Dec 31.
@@ -70,7 +75,7 @@ export async function GET(
       "Cache-Control":
         bucket === "wishlist" || bucket === "santa" || bucket === "greetings"
           ? "private, no-store"
-          : "public, max-age=31536000, immutable",
+          : "private, max-age=31536000, immutable",
     },
   });
 }

@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
+import { isOnline } from "@/lib/cloud";
 import {
   getCircleSettings,
   getMemberFromSignedSession,
@@ -63,11 +64,36 @@ export async function buildSafeSnapshotForRequest(
     revealEntries: getRevealEntries(now),
     memories: listMemories(),
     festive: getFestiveSnapshot(currentUser?.id ?? null, now),
+    codesRequired: isOnline(),
   };
 
   return {
     locale,
     effectsEnabled,
-    snapshot,
+    snapshot: isOnline() && !currentUser ? forGuest(snapshot) : snapshot,
+  };
+}
+
+/** Kirmagan odamga faqat ism ro‘yxati (kirish uchun) va sanalar qoladi. */
+function forGuest(snapshot: SafeSessionSnapshot): SafeSessionSnapshot {
+  const hide = <T extends SafeSessionSnapshot["members"][number]>(member: T): T => ({
+    ...member,
+    bio: "",
+    favoriteNote: "",
+    avatarUrl: null,
+  });
+
+  return {
+    ...snapshot,
+    members: snapshot.members.map(hide),
+    wishlistStatuses: [],
+    revealEntries: [],
+    memories: [],
+    festive: {
+      santa: null,
+      greetings: [],
+      incomingGreetingCount: 0,
+      quiz: { myAnswers: null, votedIds: [], results: null },
+    },
   };
 }

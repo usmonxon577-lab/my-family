@@ -8,6 +8,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as {
       memberId?: string;
+      code?: string;
     };
 
     if (!body.memberId) {
@@ -19,6 +20,7 @@ export async function POST(request: NextRequest) {
 
     const result = signInFamilyMember({
       memberId: body.memberId,
+      code: String(body.code ?? ""),
     });
 
     if (!result.ok) {

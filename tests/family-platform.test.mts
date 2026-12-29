@@ -298,3 +298,22 @@ test("storage saves and validates image files safely while blocking path travers
     { force: true }
   );
 });
+
+test("online mode requires a configured code", () => {
+  process.env.MF_DB_PATH = ":memory:";
+  process.env.MF_REQUIRE_CODES = "1";
+  process.env.MF_PASSCODE_USMONXON = "test-code-123";
+  resetDbConnectionForTests();
+  try {
+    assert.equal(signInFamilyMember({ memberId: "usmonxon" }).ok, false);
+    assert.equal(signInFamilyMember({ memberId: "usmonxon", code: "wrong-code" }).ok, false);
+    assert.equal(signInFamilyMember({ memberId: "usmonxon", code: "test-code-123" }).ok, true);
+    // no code configured: nobody gets in
+    assert.equal(signInFamilyMember({ memberId: "saidaxon", code: "" }).ok, false);
+  } finally {
+    resetDbConnectionForTests();
+    delete process.env.MF_DB_PATH;
+    delete process.env.MF_REQUIRE_CODES;
+    delete process.env.MF_PASSCODE_USMONXON;
+  }
+});

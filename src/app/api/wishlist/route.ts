@@ -1,3 +1,4 @@
+import { isOnline } from "@/lib/cloud";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   deleteOwnWishlist,
@@ -12,6 +13,9 @@ import {
 import { canEditWishlistAt, getTimeGateStatus } from "@/lib/time-gate";
 
 export async function GET() {
+  if (isOnline() && !(await getAuthenticatedMemberFromRequest())) {
+    return NextResponse.json({ error: "Avval tizimga kiring." }, { status: 401 });
+  }
   const currentUser = await getAuthenticatedMemberFromRequest();
   const timeGate = getTimeGateStatus();
 

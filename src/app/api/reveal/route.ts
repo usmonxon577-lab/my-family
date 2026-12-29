@@ -1,3 +1,4 @@
+import { isOnline } from "@/lib/cloud";
 import { NextResponse, connection, type NextRequest } from "next/server";
 import { getRevealEntries, openRevealBox } from "@/lib/db";
 import {
@@ -8,6 +9,9 @@ import { getTimeGateStatus, isRevealUnlockedAt } from "@/lib/time-gate";
 
 export async function GET() {
   await connection();
+  if (isOnline() && !(await getAuthenticatedMemberFromRequest())) {
+    return NextResponse.json({ error: "Avval tizimga kiring." }, { status: 401 });
+  }
   const now = new Date();
   return NextResponse.json(
     {

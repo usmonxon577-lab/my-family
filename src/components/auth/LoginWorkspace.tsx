@@ -6,7 +6,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFamilyPlatform } from "@/components/providers/FamilyPlatformProvider";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { cn, getInitials } from "@/lib/utils";
 
@@ -22,11 +24,15 @@ export function LoginWorkspace() {
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const selected = snapshot.members.find((m) => m.id === selectedId);
+
   async function signIn(memberId: string, name: string) {
     setErrorMsg(null);
     const res = await mutateEndpoint(
       "/api/auth/login",
-      { memberId },
+      { memberId, code },
       messages.auth.loggedInToast.replace("{name}", name)
     );
     if (!res.ok) {
@@ -75,13 +81,18 @@ export function LoginWorkspace() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {snapshot.members.map((member) => {
-              const isSelected = member.id === currentUser?.id;
+              const isSelected = member.id === (selectedId ?? currentUser?.id);
               return (
                 <button
                   key={member.id}
                   type="button"
                   disabled={isSyncing}
-                  onClick={() => void signIn(member.id, member.name)}
+                  onClick={() => {
+                    if (!snapshot.codesRequired) return void signIn(member.id, member.name);
+                    setSelectedId(member.id);
+                    setCode("");
+                    setErrorMsg(null);
+                  }}
                   aria-pressed={isSelected}
                   className={cn(
                     "mf-glass-panel flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all cursor-pointer",
@@ -127,6 +138,31 @@ export function LoginWorkspace() {
             })}
           </div>
         </div>
+
+        {snapshot.codesRequired && selected ? (
+          <Card highlighted className="mx-auto max-w-xl">
+            <form
+              className="space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void signIn(selected.id, selected.name);
+              }}
+            >
+              <Input
+                key={selected.id}
+                id="login-code"
+                type="password"
+                autoFocus
+                required
+                autoComplete="current-password"
+                label={`${selected.name}: maxfiy kod`}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+              <Button type="submit" size="lg" loading={isSyncing} className="w-full">Kirish</Button>
+            </form>
+          </Card>
+        ) : null}
 
         {errorMsg ? (
           <div role="alert" className="rounded-xl border border-rose-400/35 bg-rose-950/60 px-4 py-2.5 text-xs font-medium text-rose-200">

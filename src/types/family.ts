@@ -133,4 +133,5 @@ export interface SafeSessionSnapshot {
   revealEntries: RevealedGiftPair[];
   memories: FamilyMemoryItem[];
   festive: FestiveSnapshot;
+  codesRequired: boolean;
 }
