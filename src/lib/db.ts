@@ -383,7 +383,8 @@ function checkLoginCode(
   code: string,
   now: Date
 ): { ok: false; status: number; error: string } | null {
-  const expected = process.env[`MF_PASSCODE_${memberId.toUpperCase()}`]?.trim() ?? "";
+  const id = memberId.toUpperCase();
+  const expected = (process.env[`MF_PASSCODE_${id}`] ?? process.env[id])?.trim() ?? "";
   if (expected.length < MIN_CODE_LENGTH) {
     return { ok: false, status: 503, error: "Bu a’zo uchun kirish kodi sozlanmagan." };
   }
