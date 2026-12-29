@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  --mf-bg: #031711;
+  --mf-bg-deep: #020f0b;
+  --mf-surface: #06241b;
+  --mf-surface-muted: #0d3a2b;
+  --mf-fg: #f6f1e1;
+  --mf-fg-muted: #bfd3c9;
+  --mf-fg-subtle: #86a396;
+  --mf-gold: #d4af37;
+  --mf-gold-bright: #f4dc95;
+  --mf-emerald-accent: #17724f;
+  --mf-cranberry-soft: #9f2939;
+  --mf-border: rgba(212, 175, 55, 0.2);
+  --mf-border-strong: rgba(212, 175, 55, 0.45);
+}
+
+@theme inline {
+  --font-serif: var(--font-mf-serif), Georgia, serif;
+  --font-sans: var(--font-mf-sans), system-ui, sans-serif;
+  --font-mono: var(--font-mf-mono), ui-monospace, monospace;
+}
+
+body {
+  background: radial-gradient(ellipse at top, #0a3426 0%, var(--mf-bg) 55%, var(--mf-bg-deep) 100%) fixed;
+  color: var(--mf-fg);
+}
+
+.mf-glass-panel {
+  background: linear-gradient(160deg, rgba(13, 58, 43, 0.72), rgba(3, 23, 17, 0.88));
+  backdrop-filter: blur(10px);
+}
+
+.mf-gold-text {
+  background: linear-gradient(100deg, #fff1bd, #d4af37 45%, #f4dc95);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.mf-float-gentle { animation: mf-float 6s ease-in-out infinite; }
+.mf-gold-pulse { animation: mf-pulse 2.6s ease-in-out infinite; }
+.mf-unwrap-reveal { animation: mf-unwrap 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.mf-snowflake {
+  animation: mf-snow var(--snow-duration) linear var(--snow-delay) infinite;
+  opacity: var(--snow-opacity);
+}
+.mf-light-bulb { animation: mf-twinkle var(--bulb-duration) ease-in-out var(--bulb-delay) infinite; }
+.mf-box-shake { animation: mf-shake 0.9s ease-in-out both; }
+.mf-box-lid { animation: mf-lid 0.8s ease-in 0.9s forwards; }
+
+@keyframes mf-float { 50% { transform: translateY(-8px); } }
+@keyframes mf-pulse { 50% { box-shadow: 0 0 36px rgba(244, 220, 149, 0.45); } }
+@keyframes mf-unwrap { from { opacity: 0; transform: scale(0.85) translateY(16px); } }
+@keyframes mf-snow { to { transform: translate(var(--snow-drift), 104vh); } }
+@keyframes mf-twinkle { 50% { opacity: 0.35; } }
+@keyframes mf-shake {
+  0%, 100% { transform: rotate(0); }
+  20%, 60% { transform: rotate(-8deg) scale(1.05); }
+  40%, 80% { transform: rotate(8deg) scale(1.08); }
+}
+@keyframes mf-lid { to { transform: translateY(-140px) rotate(-28deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
