@@ -8,6 +8,7 @@ import {
   addMemory,
   deleteMemory,
   deleteOwnWishlist,
+  getDb,
   getMemberFromSignedSession,
   getOwnWishlist,
   getRevealEntries,
@@ -165,7 +166,9 @@ test("database seeds exact 6 family members, signs in by name, enforces 1-gift w
     }
 
     // Secret Santa: a permutation with nobody drawing themselves, stable across calls
-    const ids = listFamilyMembers().map((m) => m.id);
+    const ids = listFamilyMembers().map((m) => m.id).filter((id) => id !== "saidaxon");
+    assert.equal(getSantaRecipientId("saidaxon"), null);
+    assert.equal(getFestiveSnapshot("saidaxon", dec14).santa, null);
     const recipients = ids.map((id) => getSantaRecipientId(id)!);
     assert.deepEqual([...recipients].sort(), [...ids].sort());
     ids.forEach((id, i) => assert.notEqual(recipients[i], id));
@@ -297,6 +300,25 @@ test("storage saves and validates image files safely while blocking path travers
     path.join(process.cwd(), "storage", "uploads", "memories", saved.filename),
     { force: true }
   );
+});
+
+test("removing someone from Santa changes only one person's draw", () => {
+  process.env.MF_DB_PATH = ":memory:";
+  resetDbConnectionForTests();
+  try {
+    const db = getDb();
+    const ids = listFamilyMembers().map((m) => m.id);
+    getSantaRecipientId("usmonxon"); // creates tables and pairs
+    db.exec("DELETE FROM santa_pairs");
+    const insert = db.prepare("INSERT INTO santa_pairs (giver_id, recipient_id) VALUES (?, ?)");
+    ids.forEach((id, i) => insert.run(id, ids[(i + 1) % ids.length]!)); // old six-person circle
+
+    const after = ids.map((id) => getSantaRecipientId(id));
+    assert.deepEqual(after, ["kamolaxon", "abduraxmon", null, "usmonxon", "xadichaxon", "baxodirxon"]);
+  } finally {
+    resetDbConnectionForTests();
+    delete process.env.MF_DB_PATH;
+  }
 });
 
 test("online mode requires a configured code", () => {

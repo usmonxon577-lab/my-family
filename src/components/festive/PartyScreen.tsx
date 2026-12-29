@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Maximize, X } from "lucide-react";
 import { NewYearCountdown } from "@/components/christmas/NewYearCountdown";
 import { Fireworks } from "@/components/festive/Fireworks";
 import { LoginNeeded } from "@/components/festive/shared";
+import { SANTA_EXCLUDED_IDS } from "@/lib/santa-config";
 import { useFamilyPlatform } from "@/components/providers/FamilyPlatformProvider";
 import { Button } from "@/components/ui/Button";
 
@@ -87,12 +88,14 @@ export function PartyScreen() {
               <Fireworks key={entry.member.id} />
               <div className="mf-unwrap-reveal grid w-full gap-4 md:grid-cols-2">
                 <GiftPanel heading="Orzu qilgan sovg‘asi" title={entry.wishlist?.title} image={entry.wishlist?.imageUrl} text={entry.wishlist?.note} />
+                {SANTA_EXCLUDED_IDS.includes(entry.member.id) ? null : (
                 <GiftPanel
                   heading={entry.santaGift ? `Santa: ${name(entry.santaGift.giverId)}` : "Santa sovg‘asi"}
                   title={entry.santaGift?.title}
                   image={entry.santaGift?.imageUrl}
                   text={entry.santaGift?.message}
                 />
+                )}
               </div>
               {greetings.map((g) => (
                 <blockquote key={g.id} className="w-full rounded-2xl border border-[var(--mf-border-strong)] bg-black/25 p-4 text-left">

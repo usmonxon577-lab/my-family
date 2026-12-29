@@ -21,7 +21,13 @@ export function SantaWorkspace() {
         title="Sizga kim tushdi?"
         subtitle="Har kim bitta odamga sir sovg‘a tayyorlaydi. Buni faqat siz ko‘rasiz."
       />
-      {currentUser && santa ? <SantaContent key={currentUser.id} /> : <LoginNeeded />}
+      {!currentUser ? (
+        <LoginNeeded />
+      ) : santa ? (
+        <SantaContent key={currentUser.id} />
+      ) : (
+        <Card className="text-center text-sm text-[var(--mf-fg-muted)]">Siz Secret Santa o‘yinida qatnashmaysiz.</Card>
+      )}
       <HandOverButton />
     </div>
   );

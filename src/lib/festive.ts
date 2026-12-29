@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { getDb, listFamilyMembers } from "@/lib/db";
 import { isRevealUnlockedAt } from "@/lib/time-gate";
 import { QUIZ_QUESTION_COUNT } from "@/lib/quiz-questions";
+import { SANTA_EXCLUDED_IDS } from "@/lib/santa-config";
 import type {
   FestiveSnapshot,
   Greeting,
@@ -15,7 +16,8 @@ const db = getDb;
 /** Bitta aylana (Sattolo): hech kim o'ziga o'zi tushmaydi. */
 function ensureSantaPairs(): void {
   const connection = db();
-  const members = listFamilyMembers();
+  SANTA_EXCLUDED_IDS.forEach(removeFromSanta);
+  const members = listFamilyMembers().filter((m) => !SANTA_EXCLUDED_IDS.includes(m.id));
   const row = connection.prepare("SELECT COUNT(*) AS count FROM santa_pairs").get() as { count: number };
   if (row.count === members.length) {
     return;
@@ -37,6 +39,29 @@ function ensureSantaPairs(): void {
   connection.exec("DELETE FROM santa_pairs");
   const insert = connection.prepare("INSERT INTO santa_pairs (giver_id, recipient_id) VALUES (?, ?)");
   ids.forEach((giver, index) => insert.run(giver, shuffled[index]!));
+  connection.exec("COMMIT");
+}
+
+/** Aylanadan bir kishini chiqaradi: unga sovg‘a beruvchi endi u bergan odamga beradi, qolganlar o‘zgarmaydi. */
+function removeFromSanta(memberId: string): void {
+  const connection = db();
+  const find = () =>
+    connection.prepare("SELECT recipient_id FROM santa_pairs WHERE giver_id = ?").get(memberId) as
+      | { recipient_id: string }
+      | undefined;
+  if (!find()) return;
+
+  connection.exec("BEGIN IMMEDIATE");
+  const own = find();
+  if (own) {
+    const giver = connection.prepare("SELECT giver_id FROM santa_pairs WHERE recipient_id = ?").get(memberId) as
+      | { giver_id: string }
+      | undefined;
+    connection.prepare("DELETE FROM santa_pairs WHERE giver_id = ?").run(memberId);
+    if (giver && giver.giver_id !== own.recipient_id) {
+      connection.prepare("UPDATE santa_pairs SET recipient_id = ? WHERE giver_id = ?").run(own.recipient_id, giver.giver_id);
+    }
+  }
   connection.exec("COMMIT");
 }
 
@@ -172,8 +197,8 @@ export function getFestiveSnapshot(viewerId: string | null, now: Date = new Date
   const unlocked = isRevealUnlockedAt(now);
 
   let santa: FestiveSnapshot["santa"] = null;
-  if (viewerId) {
-    const recipientId = getSantaRecipientId(viewerId)!;
+  const recipientId = viewerId ? getSantaRecipientId(viewerId) : null;
+  if (viewerId && recipientId) {
     const wish = connection
       .prepare("SELECT title, note, image_url FROM wishlists WHERE owner_id = ?")
       .get(recipientId) as { title: string; note: string; image_url: string } | undefined;

@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { NewYearCountdown } from "@/components/christmas/NewYearCountdown";
 import { MemoriesPanel } from "@/components/memories/MemoriesPanel";
+import { SANTA_EXCLUDED_IDS } from "@/lib/santa-config";
 import { useFamilyPlatform } from "@/components/providers/FamilyPlatformProvider";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -158,10 +159,12 @@ export function RevealWorkspace() {
                       )}
                       <span>Wishlist</span>
                     </Badge>
+                    {SANTA_EXCLUDED_IDS.includes(member.id) ? null : (
                     <Badge variant={entry.hasSantaGift ? "gold" : "subtle"}>
                       <Gift className="h-3 w-3" aria-hidden="true" />
                       <span>Santa</span>
                     </Badge>
+                    )}
                   </div>
                 )}
               </div>
@@ -243,6 +246,7 @@ export function RevealWorkspace() {
                   </div>
 
                   {/* Right: Santa's Gift */}
+                  {SANTA_EXCLUDED_IDS.includes(member.id) ? null : (
                   <div className="rounded-2xl border border-[var(--mf-border-strong)] bg-[#031711]/90 p-4 space-y-3">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--mf-gold-bright)]">
                       {messages.reveal.adminSideTitle}
@@ -272,6 +276,7 @@ export function RevealWorkspace() {
                       </p>
                     )}
                   </div>
+                  )}
                 </div>
               )}
             </Card>
